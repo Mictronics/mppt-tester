@@ -76,15 +76,16 @@ static const uint8_t PIN_RTD_CS = 17; // Pico: GP17 = SPI0 CS (arduino-pico)
 #else
 static const uint8_t PIN_RTD_CS = 10; // Uno: D10; ESP32: any free pin
 #endif
-static const float RTD_NOMINAL = 100.0f;  // PT100
-static const float RTD_REF_OHM = 430.0f;  // 430 Ohm reference on the PT100 module
-#define RTD_3WIRE 0                       // 1: 3-wire connection, 0: 2-/4-wire
+static const float RTD_NOMINAL = 100.0f; // PT100
+static const float RTD_REF_OHM = 430.0f; // 430 Ohm reference on the PT100 module
+#define RTD_3WIRE 0                      // 1: 3-wire connection, 0: 2-/4-wire
 
 // Calibration: corrected = gain * raw + offset (V, A, deg C). Defaults = identity.
 // Get the values with `mppt_tracer.py --read` against a reference meter.
 static const float CAL_V_GAIN = 1.0f, CAL_V_OFS = 0.0f;
 static const float CAL_I_GAIN = 1.0f, CAL_I_OFS = 0.0f;
 static const float CAL_T_GAIN = 1.0f, CAL_T_OFS = 0.0f;
+// static const float CAL_T_GAIN = 0.9833f, CAL_T_OFS = -2.663f; // climate chamber, 20..38 deg C
 
 static const uint16_t DAC_MAX = 4095;
 static const uint16_t MAX_POINTS = 1500; // safety limit per sweep
