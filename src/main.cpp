@@ -86,6 +86,7 @@ static const float RTD_REF_OHM = 430.0f; // 430 Ohm reference on the PT100 modul
 // Get the values with `mppt_tracer.py --read` against a reference meter.
 static const float CAL_V_GAIN = 1.0f, CAL_V_OFS = 0.0f;
 static const float CAL_I_GAIN = 1.0f, CAL_I_OFS = 0.0f;
+// static const float CAL_I_GAIN = 1.00344f, CAL_I_OFS = 0.00019f; // lab supply at 5 V, 0.1..2 A
 static const float CAL_T_GAIN = 1.0f, CAL_T_OFS = 0.0f;
 // static const float CAL_T_GAIN = 0.9833f, CAL_T_OFS = -2.663f; // climate chamber, 20..38 deg C
 
