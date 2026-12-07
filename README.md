@@ -20,6 +20,8 @@ Pins and calibration values are documented in the header and config block of `sr
 
 **First-time setup:** send `z` once to program the MCP4725 EEPROM to 0. Otherwise the gate powers up half open.
 
+**Current calibration:** connect a lab supply in constant-current mode (low voltage, limit ≤ 2 A) in place of the module, with an ammeter in series. Run `python3 mppt_tracer/mppt_tracer.py --port /dev/ttyACM0 --load` and compare the raw current with the meter, then set `CAL_I_GAIN`/`CAL_I_OFS`. The load switches off on Ctrl+C, after 60 s, or above 2.2 A. Never connect a battery or a supply without current limit.
+
 ## Firmware
 
 ```

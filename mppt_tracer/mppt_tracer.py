@@ -216,14 +216,22 @@ def plot(sweeps, rows, png):
 
 
 # ---------------------------------------------------------------- calibration readout
-def read_mode(port, baud, interval):
-    """Poll 'v' (load off) and show calibrated + raw V/I/T; Ctrl+C to stop."""
+def read_mode(port, baud, interval, load=False):
+    """Poll 'v' and show calibrated + raw V/I/T; Ctrl+C to stop.
+
+    load=True keeps the MOSFET fully on (current calibration) until Ctrl+C or the firmware's auto-off.
+    """
     import serial
     print(f"{'V cal':>9} {'I cal':>10} {'T cal':>7} | {'V raw':>9} {'I raw':>10} {'T raw':>7}")
     with serial.Serial(port, baud, timeout=1.0) as ser:
         time.sleep(2.0)
         ser.reset_input_buffer()
         try:
+            if load:
+                ser.write(b"l\n")
+                reply = ser.readline().decode(errors="replace").strip()
+                if reply != "OK,load on":
+                    sys.exit(f"Load not switched on: {reply or 'no reply (old firmware?)'}")
             while True:
                 ser.write(b"v\n")
                 f = ser.readline().decode(errors="replace").strip().split(",")
@@ -232,9 +240,15 @@ def read_mode(port, baud, interval):
                     print(f"{v:>9} {i:>10} {t:>7} | {vr:>9} {ir:>10} {tr:>7}", flush=True)
                 elif f != [""]:
                     print(",".join(f), flush=True)
+                    if "load off" in ",".join(f):
+                        break
                 time.sleep(interval)
         except KeyboardInterrupt:
             pass
+        finally:
+            if load:
+                ser.write(b"o\n")
+                ser.flush()
 
 
 # ---------------------------------------------------------------- main
@@ -247,14 +261,17 @@ def main():
     ap.add_argument("--replay", help="evaluate a saved capture (.log) instead of hardware")
     ap.add_argument("--read", action="store_true",
                     help="calibration readout: live calibrated + raw V/I/T (load off), Ctrl+C to stop")
+    ap.add_argument("--load", action="store_true",
+                    help="like --read, with the MOSFET fully on for current calibration "
+                         "(lab supply with current limit <= 2 A ONLY, never a battery)")
     ap.add_argument("--png", help="save plot as PNG instead of showing it")
     ap.add_argument("--no-plot", action="store_true")
     a = ap.parse_args()
 
-    if a.read:
+    if a.read or a.load:
         if not a.port:
-            ap.error("--read needs --port")
-        return read_mode(a.port, a.baud, 0.5)
+            ap.error("--read/--load needs --port")
+        return read_mode(a.port, a.baud, 0.5, a.load)
 
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     if a.replay:

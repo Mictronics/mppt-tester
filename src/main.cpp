@@ -30,7 +30,9 @@
  *
  * Serial commands (250000 baud, with line ending):
  *   s   measurement (sweep up + down), output see protocol
- *   v   print V/I/T, load off: calibrated, then raw (for calibration, see CAL_*)
+ *   v   print V/I/T (load off unless 'l' is active): calibrated, then raw (for calibration, see CAL_*)
+ *   l   load fully on for current calibration (lab supply in CC mode ONLY), auto-off
+ *   o   load off
  *   z   program MCP4725 EEPROM to 0 (do this ONCE, see below)
  *   i   identification
  *
@@ -93,6 +95,10 @@ static const uint16_t SETTLE_US = 1200;  // wait after DAC step (> 2 INA convers
 static const float I_ACTIVE_A = 0.0005f; // above this the load counts as "active"
 static const float V_STOP = 0.15f;       // sweep ends when V drops below this
 static const float VOC_MIN = 0.5f;       // below this: no module detected
+
+// 'l' (current calibration) switches itself off above this current or after this time
+static const float LOAD_MAX_A = 2.2f; // headroom for calibrating at 2 A
+static const uint32_t LOAD_TIMEOUT_MS = 60000UL;
 
 // Step size control (DAC codes per step)
 static const uint8_t COARSE_STEP = 8; // before current starts flowing
@@ -213,6 +219,38 @@ static bool dacProgramEepromZero()
   delay(100); // EEPROM write time
   WDT_FEED();
   return ok;
+}
+
+static bool loadOn = false; // only set by 'l'
+static uint32_t loadSince = 0;
+
+static void loadOff()
+{
+  dacWrite(0);
+  loadOn = false;
+}
+
+static void superviseLoad()
+{
+  if (!loadOn)
+    return;
+  float v, i;
+  if (!readVIraw(v, i))
+  {
+    loadOff();
+    Serial.println(F("ERR,load off: INA228 not responding"));
+  }
+  else if (absf(i) > LOAD_MAX_A)
+  {
+    loadOff();
+    Serial.print(F("ERR,load off: over-current "));
+    Serial.println(i, 3);
+  }
+  else if (millis() - loadSince >= LOAD_TIMEOUT_MS)
+  {
+    loadOff();
+    Serial.println(F("OK,load off: timeout"));
+  }
 }
 
 static bool errPrinted = false; // measureAt already reported the error
@@ -442,17 +480,39 @@ void setup()
 void loop()
 {
   WDT_FEED();
+  superviseLoad();
   if (Serial.available())
   {
     char c = (char)Serial.read();
     if (c == 's')
     {
+      loadOff();
       runMeasurement();
+    }
+    else if (c == 'l')
+    {
+      float v, i;
+      if (readVIraw(v, i))
+      {
+        dacWrite(DAC_MAX);
+        delay(50); // supply's output capacitor discharges first; don't trip on that
+        loadOn = true;
+        loadSince = millis();
+        Serial.println(F("OK,load on"));
+      }
+      else
+        Serial.println(F("ERR,INA228 not responding"));
+    }
+    else if (c == 'o')
+    {
+      loadOff();
+      Serial.println(F("OK,load off"));
     }
     else if (c == 'v')
     {
       float v, i;
-      dacWrite(0);
+      if (!loadOn)
+        dacWrite(0);
       delay(5);
       if (readVIraw(v, i))
       {
@@ -475,6 +535,7 @@ void loop()
     }
     else if (c == 'z')
     {
+      loadOff();
       if (dacProgramEepromZero())
         Serial.println(F("OK,MCP4725-EEPROM = 0"));
       else
